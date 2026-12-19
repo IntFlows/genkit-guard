@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import {
   createPiiVaultStorage,
   createRedisPiiVaultStorage,
@@ -336,4 +337,44 @@ const plainFragment = await opaqueTokenizer.mask(`EMAIL ${opaque}`, [{ type: 'NA
 assert.ok(plainFragment.maskedText.endsWith(opaque));
 assert.match(plainFragment.maskedText, /^\[\[NAME_/);
 assert.equal(await opaqueTokenizer.unmask(plainFragment.maskedText), 'EMAIL owner@example.com');
+for (const option of ['ttlSeconds', 'maxEntries']) {
+  for (const invalid of [0, -1, 1.5, Infinity, NaN, null]) {
+    assert.throws(() => new InMemoryPiiVaultStorage({ [option]: invalid }), RangeError);
+  }
+}
+const limited = new InMemoryPiiVaultStorage({ maxEntries: 1 });
+limited.set('original', 'token', 'first');
+limited.set('original', 'token', 'updated');
+const fullTokenizer = new PiiTokenizer({ storage: limited });
+await assert.rejects(fullTokenizer.mask('Alice', [{ type: 'NAME', value: 'Alice' }]),
+  { code: 'VAULT_UNAVAILABLE' });
+assert.equal(limited.getByToken('token'), 'updated');
+
+let elapsed = 0;
+const clock = mock.method(performance, 'now', () => elapsed);
+try {
+  const bounded = new InMemoryPiiVaultStorage({ ttlSeconds: 1, maxEntries: 3 });
+  bounded.set('a', 'shared', 'one');
+  bounded.set('a', 'local', 'old');
+  elapsed = 500;
+  bounded.set('b', 'shared', 'one');
+  bounded.set('a', 'local', 'new');
+  assert.throws(() => bounded.set('c', 'extra', 'three'), /capacity/);
+  elapsed = 1000;
+  assert.equal(bounded.get('a', 'shared'), undefined);
+  assert.equal(bounded.getByToken('shared'), 'one');
+  assert.deepEqual(bounded.entries('a'), [{ token: 'local', value: 'new' }]);
+  bounded.set('c', 'extra', 'three');
+  elapsed = 1500;
+  assert.equal(bounded.getByToken('shared'), undefined);
+  assert.deepEqual(bounded.entries('a'), []);
+  assert.equal(bounded.get('c', 'extra'), 'three');
+  for (let i = 0; i < 10000; i++) {
+    elapsed += 1000;
+    bounded.set(String(i), String(i), 'value');
+  }
+  assert.equal(bounded.getByToken('9998'), undefined);
+} finally {
+  clock.mock.restore();
+}
 console.log('PII vault storage tests passed.');

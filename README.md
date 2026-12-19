@@ -280,6 +280,21 @@ const middleware = guard(config);
 
 Use `createPiiVaultStorage({ get, set, entries, getByToken })` to connect another database or store. `getByToken` is optional and enables recovery of opaque tokens across model/tool turns.
 
+### Bounded local storage (rc.2 development)
+
+For a single process, import `InMemoryPiiVaultStorage` from the package and assign
+one shared instance to `pii.vault.storage`. For example,
+`new InMemoryPiiVaultStorage({ ttlSeconds: 3600, maxEntries: 10000 })`.
+Both options are optional positive safe integers. The default remains unbounded.
+These options do not configure Redis or its fallback mirror.
+
+Each scope/token pair counts once, including imports into other scopes. Writes
+refresh only that pair. Reads never refresh it. The next vault operation removes
+expired entries across all scopes, so idle processes can retain expired data.
+Choose a TTL longer than the entire restoration window. Expired tokens can
+remain masked. At capacity, new pairs fail with `VAULT_UNAVAILABLE` through
+the guard. Existing pairs can still be updated. The limit counts entries, not bytes.
+
 Scoped reads and writes use `scopeId`, but cross-turn recovery can look up tokens across scopes within the same backend. Scope IDs and opaque namespaces are not tenant authorization controls. For separate tenants, use appropriately isolated storage adapters or Redis prefixes, including separate token indexes, and enforce access in your application. Vault entries contain original PII values; the adapter does not encrypt those values itself.
 
 See the [PII vault documentation](https://github.com/IntFlows/genkit-guard/wiki/5.-PII-Guard) and [Redis integration example](./example/src/index.ts).

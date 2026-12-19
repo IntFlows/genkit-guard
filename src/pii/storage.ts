@@ -197,31 +197,77 @@ class ExpiringInMemoryPiiVaultStorage implements PiiVaultStorage {
   }
 }
 
+type MemoryEntry = PiiVaultEntry & { scopeId: string; expiresAt: number };
+
 export class InMemoryPiiVaultStorage implements PiiVaultStorage {
-  private scopes = new Map<string, Map<string, string>>();
-  private tokenIndex = new Map<string, string>();
+  private scopes = new Map<string, Map<string, MemoryEntry>>();
+  private tokenIndex = new Map<string, MemoryEntry>();
+  private expirations = new Set<MemoryEntry>();
+  private readonly ttlMs?: number;
+  private readonly maxEntries: number;
+  private count = 0;
+
+  constructor({ ttlSeconds, maxEntries }: { ttlSeconds?: number; maxEntries?: number } = {}) {
+    for (const [name, limit] of Object.entries({ ttlSeconds, maxEntries })) {
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit <= 0)) {
+        throw new RangeError(`In-memory PII vault ${name} must be a positive safe integer.`);
+      }
+    }
+    this.ttlMs = ttlSeconds === undefined ? undefined : ttlSeconds * 1000;
+    this.maxEntries = maxEntries ?? Infinity;
+  }
+
+  // A fixed TTL and monotonic clock keep the set in deadline order.
+  private prune() {
+    if (!this.expirations.size) return;
+    const now = performance.now();
+    for (const entry of this.expirations) {
+      if (entry.expiresAt > now) break;
+      this.expirations.delete(entry);
+      const scope = this.scopes.get(entry.scopeId)!;
+      scope.delete(entry.token);
+      if (!scope.size) this.scopes.delete(entry.scopeId);
+      // A later import into another scope may own the global lookup now.
+      if (this.tokenIndex.get(entry.token) === entry) this.tokenIndex.delete(entry.token);
+      this.count--;
+    }
+  }
 
   get(scopeId: string, token: string) {
-    return this.scopes.get(scopeId)?.get(token);
+    this.prune();
+    return this.scopes.get(scopeId)?.get(token)?.value;
   }
 
   getByToken(token: string) {
-    return this.tokenIndex.get(token);
+    this.prune();
+    return this.tokenIndex.get(token)?.value;
   }
 
   set(scopeId: string, token: string, value: string) {
-    this.getScope(scopeId).set(token, value);
-    this.tokenIndex.set(token, value);
+    this.prune();
+    const previous = this.scopes.get(scopeId)?.get(token);
+    if (previous) {
+      this.expirations.delete(previous);
+    } else {
+      if (this.count >= this.maxEntries) throw new Error('In-memory PII vault capacity reached.');
+      this.count++;
+    }
+    const expiresAt = this.ttlMs === undefined ? Infinity : performance.now() + this.ttlMs;
+    const entry = { scopeId, token, value, expiresAt };
+    if (this.ttlMs !== undefined) this.expirations.add(entry);
+    this.getScope(scopeId).set(token, entry);
+    this.tokenIndex.set(token, entry);
   }
 
   entries(scopeId: string): PiiVaultEntry[] {
-    return Array.from(this.scopes.get(scopeId) ?? [], ([token, value]) => ({ token, value }));
+    this.prune();
+    return Array.from(this.scopes.get(scopeId)?.values() ?? [], ({ token, value }) => ({ token, value }));
   }
 
   private getScope(scopeId: string) {
     let scope = this.scopes.get(scopeId);
     if (!scope) {
-      scope = new Map<string, string>();
+      scope = new Map<string, MemoryEntry>();
       this.scopes.set(scopeId, scope);
     }
     return scope;
