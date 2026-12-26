@@ -19,7 +19,7 @@ Detection is based on patterns and model predictions. It can miss attacks or PII
 
 ## Full setup guide
 
-The following setup targets **v1.0.0-rc.1**, published on npm as a release candidate. Install it explicitly with compatible Genkit 1.x dependencies; see the [compatibility matrix](./docs/compatibility.md) for tested integration paths.
+The following setup targets **v1.0.0-rc.2**, a release candidate. Install it explicitly with compatible Genkit 1.x dependencies; see the [compatibility matrix](./docs/compatibility.md) for tested integration paths.
 
 ### 1. Create the application and install dependencies
 
@@ -28,7 +28,7 @@ mkdir my-genkit-app
 cd my-genkit-app
 npm init -y
 npm pkg set type=module
-npm install "genkit@^1.42.0" "@genkit-ai/google-genai@^1.42.0" "@intflows/genkit-guard@1.0.0-rc.1"
+npm install "genkit@^1.42.0" "@genkit-ai/google-genai@^1.42.0" "@intflows/genkit-guard@1.0.0-rc.2"
 npm install -D typescript tsx @types/node
 mkdir src
 ```
@@ -280,7 +280,7 @@ const middleware = guard(config);
 
 Use `createPiiVaultStorage({ get, set, entries, getByToken })` to connect another database or store. `getByToken` is optional and enables recovery of opaque tokens across model/tool turns.
 
-### Bounded local storage (rc.2 development)
+### Bounded local storage (rc.2)
 
 For a single process, import `InMemoryPiiVaultStorage` from the package and assign
 one shared instance to `pii.vault.storage`. For example,
@@ -361,7 +361,7 @@ For the RC contract, remove `intent.allowedIntent` and list only allowed descrip
 
 Guard-owned failures stop the operation with sanitized errors: `GuardModelError` (`MODEL_UNAVAILABLE`) or `GuardOperationalError` (`AUDIT_UNAVAILABLE`, `VAULT_UNAVAILABLE`). Original errors and causes are not exposed. Tool policy denials still use `GuardToolError`. Model hooks return a blocked response, which Genkit generation raises as `FAILED_PRECONDITION` with a blocked response in its details. Provider and tool execution errors propagate unchanged.
 
-Audit storage runs before the callback and execution. A callback failure can occur after a decision was saved. Vault restoration or response scanning can fail after a model or tool has run; do not automatically retry side-effecting tools. No operation is rolled back. See [RC release notes](./docs/release-rc.1.md).
+Audit storage runs before the callback and execution. A callback failure can occur after a decision was saved. Vault restoration or response scanning can fail after a model or tool has run; do not automatically retry side-effecting tools. No operation is rolled back. See [RC release notes](./docs/release-rc.2.md).
 
 The rc.1 concurrency-10 test measured a 7.89-second generation p95 with zero errors. Its 3,107 MiB final median RSS exceeded the proposed relative-growth criterion; this is a documented RC limitation, with long-term memory validation required before stable v1. See the benchmark report for workload and hardware scope.
 
@@ -383,14 +383,14 @@ npx tsx src/tool-controls.ts
 
 ## Release status
 
-**v1.0.0-rc.1 is published on npm.** It remains a prerelease; stable v1.0.0 validation is tracked in the [stable release checklist](./docs/stable-readiness.md). See [readiness and migration](./docs/rc.1-readiness.md), [release notes](./docs/release-rc.1.md), [API contract](./docs/api.md), and [benchmarks](./docs/benchmarks.md).
+**v1.0.0-rc.2 adds opt-in limits for local PII storage.** It remains a prerelease; stable v1.0.0 validation is tracked in the [stable release checklist](./docs/stable-readiness.md). See [rc.1 readiness and migration](./docs/rc.1-readiness.md), [release notes](./docs/release-rc.2.md), [API contract](./docs/api.md), and [benchmarks](./docs/benchmarks.md).
 
 Stable v1 follows the representative production soak and memory-stability review. SQLite vault and memory compaction remain outside this candidate's scope.
 ## Contributing
 
 Issues, pull requests, model evaluations and security reviews are welcome. For local real-model checks in the separate consumer app, see [independent testing](./docs/independent-testing.md) and run `npm run test:independent`.
 
-Run `npm test` for the deterministic suite, `npm run test:package` for clean consumer validation, and `npm run test:redis` for real Redis integration. See the [RC migration notes](./docs/release-rc.1.md) for TTL adapter requirements and earlier configuration validation.
+Run `npm test` for the deterministic suite, `npm run test:package` for clean consumer validation, and `npm run test:redis` for real Redis integration. See the [RC migration notes](./docs/release-rc.2.md) for TTL adapter requirements and earlier configuration validation.
 
 ## License
 

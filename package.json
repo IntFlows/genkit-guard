@@ -56,7 +56,7 @@
     "test:release3": "npm run build && node --test scripts/test-release3.js scripts/test-signatures.js scripts/test-rc.js scripts/test-audit-policy.js"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.3.0",
+    "@huggingface/transformers": "^4.3.2",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
