@@ -28,7 +28,7 @@ Use Redis with explicit retention for sustained unique scopes. Redis TTL refresh
 whole hashes on writes, so the cross-scope token index can stay live indefinitely.
 The default process-local memory vault has no expiry/capacity bound. The rc.2
 candidate adds opt-in per-entry expiry and a hard entry count limit to
-`InMemoryPiiVaultStorage` (see the [configuration guide](../README.md#bounded-local-storage-rc2)).
+`InMemoryPiiVaultStorage` (see the [configuration guide](../README.md#bounded-local-storage)).
 This does not change Redis retention or its fallback mirror. The rc.1 Redis
 baseline used no fallback, so this change cannot establish the cause of RSS growth.
 Document and

@@ -33,7 +33,7 @@ The independent consumer and public npm dry run with tag `rc` used archives
 with matching integrity. Verify this digest before publication.
 
 ```text
-sha512-WAvXhzsR79dsAd1iIDup89ArGNG5pv+h2sMKBsEvgNzmoa8zV9JYL9ti1w9S3ECCbWN57SxwcXtB5HVxVtKV7A==
+sha512-HrCUKRl3PkXBBKKYDoLQ6PzRh1Sb7F7b7XKemHzmIHGws7t9MGzGXyRlJglgspVDZejfx0f3zk6IY9wnsj3xMQ==
 ```
 
 ## Limits of the evidence

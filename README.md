@@ -1,5 +1,7 @@
 # Genkit Guard
 
+**v1.0.0-rc.2** is a prerelease. You can now [limit the lifetime and number of entries in the local PII vault](#bounded-local-storage). Existing configurations keep their defaults.
+
 Keep Genkit agents on topic, mask personal data before model calls, and control which tools can run.
 
 `@intflows/genkit-guard` adds prompt-injection checks, semantic intent scoring, reversible PII masking, and tool policies to your Genkit application. Guard models run locally through Transformers.js; your generative model can use the provider you choose.
@@ -19,7 +21,7 @@ Detection is based on patterns and model predictions. It can miss attacks or PII
 
 ## Full setup guide
 
-The following setup targets **v1.0.0-rc.2**, a release candidate. Install it explicitly with compatible Genkit 1.x dependencies; see the [compatibility matrix](./docs/compatibility.md) for tested integration paths.
+Use Node.js 22 or newer and Genkit `^1.42.0`. Pin `@intflows/genkit-guard@1.0.0-rc.2` to follow this guide. An unversioned install follows the npm `latest` tag, which may point to a different version.
 
 ### 1. Create the application and install dependencies
 
@@ -276,11 +278,7 @@ const middleware = guard(config);
 
 `fallbackToMemory: true` enables a process-local mirror with the same TTL behavior when Redis operations fail. It is disabled by default, so Redis errors propagate. The mirror is not shared across workers, does not survive restarts, and is not automatically replayed into Redis after recovery. After recovery, successful Redis reads are authoritative: a missing value or empty scope does not consult the mirror, so memory-only writes can become unavailable. With TTL enabled, each hash write and expiry execute in one Redis script with permission checks before writing (Redis 7+ and an `eval`-capable client are required). The scope and token index are still separate writes: a failure can leave only one updated, but each completed script sets its TTL. A lost reply may mean the server completed the write; fallback does not roll back or replay it. Scripts are not a transaction rollback or a guarantee against server crashes. Existing keys left without TTL by older versions need separate inspection and cleanup.
 
-### Custom storage and isolation boundaries
-
-Use `createPiiVaultStorage({ get, set, entries, getByToken })` to connect another database or store. `getByToken` is optional and enables recovery of opaque tokens across model/tool turns.
-
-### Bounded local storage (rc.2)
+### Bounded local storage
 
 For a single process, import `InMemoryPiiVaultStorage` from the package and assign
 one shared instance to `pii.vault.storage`. For example,
@@ -294,6 +292,10 @@ expired entries across all scopes, so idle processes can retain expired data.
 Choose a TTL longer than the entire restoration window. Expired tokens can
 remain masked. At capacity, new pairs fail with `VAULT_UNAVAILABLE` through
 the guard. Existing pairs can still be updated. The limit counts entries, not bytes.
+
+### Custom storage and isolation boundaries
+
+Use `createPiiVaultStorage({ get, set, entries, getByToken })` to connect another database or store. `getByToken` is optional and enables recovery of opaque tokens across model/tool turns.
 
 Scoped reads and writes use `scopeId`, but cross-turn recovery can look up tokens across scopes within the same backend. Scope IDs and opaque namespaces are not tenant authorization controls. For separate tenants, use appropriately isolated storage adapters or Redis prefixes, including separate token indexes, and enforce access in your application. Vault entries contain original PII values; the adapter does not encrypt those values itself.
 
@@ -357,15 +359,15 @@ Without fallback configuration, model failures also stop execution with sanitize
 
 Use non-streaming generation. Guard rejects `generateStream` and `generate({ onChunk })` with TypeError before provider execution because chunk withholding/restoration is not implemented.
 
-For the RC contract, remove `intent.allowedIntent` and list only allowed descriptions in `intent.semantic.intents`. Omit deprecated `intent.mode` (only `"semantic"` is accepted) and `pii.reversible` (only `true` is accepted). Restoration is always enabled; use a tool `redact` policy for irreversible tool-input redaction. See [RC migration and readiness](./docs/rc.1-readiness.md).
+List allowed intent descriptions in `intent.semantic.intents`. Omit `intent.allowedIntent`, `intent.mode`, and `pii.reversible`. The guard uses semantic intent matching and reversible PII masking. For irreversible tool-input redaction, use a `redact` policy.
 
 Guard-owned failures stop the operation with sanitized errors: `GuardModelError` (`MODEL_UNAVAILABLE`) or `GuardOperationalError` (`AUDIT_UNAVAILABLE`, `VAULT_UNAVAILABLE`). Original errors and causes are not exposed. Tool policy denials still use `GuardToolError`. Model hooks return a blocked response, which Genkit generation raises as `FAILED_PRECONDITION` with a blocked response in its details. Provider and tool execution errors propagate unchanged.
 
-Audit storage runs before the callback and execution. A callback failure can occur after a decision was saved. Vault restoration or response scanning can fail after a model or tool has run; do not automatically retry side-effecting tools. No operation is rolled back. See [RC release notes](./docs/release-rc.2.md).
+Audit storage runs before the callback and execution. A callback failure can occur after a decision was saved. Vault restoration or response scanning can fail after a model or tool has run; do not automatically retry side-effecting tools. No operation is rolled back. See the [rc.2 release notes](./docs/release-rc.2.md).
 
-The rc.1 concurrency-10 test measured a 7.89-second generation p95 with zero errors. Its 3,107 MiB final median RSS exceeded the proposed relative-growth criterion; this is a documented RC limitation, with long-term memory validation required before stable v1. See the benchmark report for workload and hardware scope.
+### Memory and retention
 
-The default memory vault has no TTL or capacity bound. Redis TTL applies to whole hashes and is refreshed by writes; continuous traffic can retain the shared token index indefinitely. Monitor token count and memory, and use a custom retention adapter when you need hard age/capacity bounds. See [measurements, methodology and deployment constraints](./docs/benchmarks.md).
+The default vault has no expiry or capacity limit. For a single process, [configure local limits](#bounded-local-storage). Redis TTL applies to whole hashes. Continuous writes can keep the shared token index alive indefinitely. Monitor token count and process memory under your expected workload.
 
 ## Try it and explore the examples
 
@@ -381,16 +383,17 @@ The tool-controls demo uses the local build. Run `npm install` and `npm run buil
 npx tsx src/tool-controls.ts
 ```
 
-## Release status
+## What was tested for v1.0.0-rc.2?
 
-**v1.0.0-rc.2 adds opt-in limits for local PII storage.** It remains a prerelease; stable v1.0.0 validation is tracked in the [stable release checklist](./docs/stable-readiness.md). See [rc.1 readiness and migration](./docs/rc.1-readiness.md), [release notes](./docs/release-rc.2.md), [API contract](./docs/api.md), and [benchmarks](./docs/benchmarks.md).
+The test suite and packed consumer passed on Node.js 22 and 24 with Genkit 1.42.0 and 1.45.0. All seven independent application checks passed with Genkit 1.45.0. See the [rc.2 validation results](./docs/release-rc.2.md#local-validation) for exact versions and audit details.
 
-Stable v1 follows the representative production soak and memory-stability review. SQLite vault and memory compaction remain outside this candidate's scope.
+Long-running memory stability remains unverified. The local vault limits control retained entries, but total process memory can still grow. The [stable release checklist](./docs/stable-readiness.md) includes a 24-hour workload test.
+
 ## Contributing
 
 Issues, pull requests, model evaluations and security reviews are welcome. For local real-model checks in the separate consumer app, see [independent testing](./docs/independent-testing.md) and run `npm run test:independent`.
 
-Run `npm test` for the deterministic suite, `npm run test:package` for clean consumer validation, and `npm run test:redis` for real Redis integration. See the [RC migration notes](./docs/release-rc.2.md) for TTL adapter requirements and earlier configuration validation.
+Run `npm test` for the deterministic suite, `npm run test:package` for clean consumer validation, and `npm run test:redis` for real Redis integration.
 
 ## License
 
