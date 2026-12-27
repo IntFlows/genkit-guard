@@ -24,7 +24,7 @@ Tests stub local inference to avoid model downloads and provider credentials. Re
 
 A separate CI job runs the real Redis suite against a Redis 7 service on Node.js 22, covering scoped isolation, cross-turn restoration, concurrent writes and TTL expiry. This job does not download models or call providers.
 
-Each compatibility target also installs the packed tarball into a clean temporary consumer and verifies public imports, declarations and Genkit blocking without model downloads. TTL-enabled Redis adapters now require Redis 7+ and a node-redis-compatible EVAL adapter; see the [RC migration notes](./release-rc.1.md). Local Redis 8.10.2 passed; remote Redis 7 coverage remains unverified.
+Each compatibility target also installs the packed tarball into a clean temporary consumer and verifies public imports, declarations and Genkit blocking without model downloads. TTL-enabled Redis adapters now require Redis 7+ and a node-redis-compatible EVAL adapter; see [Redis storage](../README.md#redis-storage). Redis 8.10.2 passed locally. Redis 7 and all four Node.js and Genkit combinations passed in [rc.2 CI for f81d466](https://github.com/IntFlows/genkit-guard/actions/runs/52098590037).
 
 ## Reproduce the local matrix
 

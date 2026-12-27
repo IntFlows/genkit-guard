@@ -18,9 +18,11 @@ function run(command, args, cwd, capture = false) {
 try {
   const packed = JSON.parse(run(npm, ['pack', '--json', '--pack-destination', temporary], root, true))[0];
   const files = packed.files.map(file => file.path);
-  for (const file of ['dist/index.js', 'dist/index.d.ts', 'scripts/download-model.js', 'LICENSE', 'README.md']) {
+  for (const file of ['dist/index.js', 'dist/index.d.ts', 'scripts/download-model.js', 'LICENSE', 'README.md', 'dist/README.md']) {
     assert.ok(files.includes(file), `Package is missing ${file}`);
   }
+  assert.deepEqual(await readFile(path.join(root, 'dist/README.md')), await readFile(path.join(root, 'README.md')),
+    'The build must copy the current README into dist');
   assert.ok(!files.some(file => /^(src|example|node_modules)\/|^scripts\/test-|publish-wiki/.test(file)),
     'Package contains development files');
   assert.deepEqual(files.filter(file => file.startsWith('scripts/')), ['scripts/download-model.js'],

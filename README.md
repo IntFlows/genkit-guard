@@ -31,7 +31,7 @@ cd my-genkit-app
 npm init -y
 npm pkg set type=module
 npm install "genkit@^1.42.0" "@genkit-ai/google-genai@^1.42.0" "@intflows/genkit-guard@1.0.0-rc.2"
-npm install -D typescript tsx @types/node
+npm install -D typescript@6.0.3 tsx @types/node
 mkdir src
 ```
 

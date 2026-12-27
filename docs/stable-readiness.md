@@ -8,9 +8,9 @@ replace these gates. This checklist makes no new memory or performance claim.
 | Gate | Current evidence | Required completion |
 | --- | --- | --- |
 | Main integration | Main's tree equals the v0.3.0 commit already in the candidate; merge history reconciled without file changes | Push the reconciled PR and require all checks on its final commit |
-| Compatibility and package | Local Node 22/24, minimum/latest supported Genkit, Redis and packed consumer checks recorded | Passing remote `RC required checks`, including Redis 7, linked to the final commit |
-| Latency and correctness | 799 conversations at concurrency 10, p95 7.89 seconds, zero errors; restoration and expiry pass | Repeat the representative workload for 24 hours with the agreed 9-second p95 limit |
-| Memory stability | Median RSS grew from 2,249 to 3,107 MiB; accepted for this RC only | Investigate growth, select retention/capacity mitigation and demonstrate stable memory after warm-up in the 24-hour run |
+| Compatibility and package | [rc.2 CI](https://github.com/IntFlows/genkit-guard/actions/runs/52098590037) passed on f81d466 with Node 22/24, minimum/latest supported Genkit, Redis 7 and packed consumers | Passing remote `RC required checks`, including Redis 7, linked to the final commit |
+| Latency and correctness | rc.1 recorded 799 conversations at concurrency 10, p95 7.89 seconds, zero errors; restoration and expiry pass | Repeat the representative workload for 24 hours with the agreed 9-second p95 limit |
+| Memory stability | Median RSS grew from 2,249 to 3,107 MiB; accepted for rc.1 only | Investigate growth, select retention/capacity mitigation and demonstrate stable memory after warm-up in the 24-hour run |
 | Operational failures | Focused Redis recovery, model, audit and restoration failure checks exist | Retain passing regression coverage and verify the intended deployment's strict/fallback configuration |
 | Dependency policy | Genkit-only inherited findings are disclosed and nonblocking under the recorded decision | Fresh full/runtime audits; no direct/shared/unclassified blocking findings or audit errors |
 | Public contract | Root exports, defaults, decision schema and errors inventoried; streaming rejected | Review any remaining API changes before stable, then retain contract regression checks |
